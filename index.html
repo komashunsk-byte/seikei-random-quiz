@@ -161,8 +161,15 @@ start();
     resetAt=Date.now(); times={}; persistMeta(); schedulePush();
   };
   login.onclick=async()=>{
-    try { await firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider()); }
-    catch(e) { status.textContent='ログインを開始できませんでした：'+e.message; }
+    try {
+      const provider=new firebase.auth.GoogleAuthProvider();
+      const credential=await firebase.auth().signInWithPopup(provider);
+      if(credential && credential.user){
+        status.textContent='ログイン中：'+(credential.user.displayName||credential.user.email)+' ／ 同期を準備しています…';
+      }
+    } catch(e) {
+      status.textContent='ログインエラー：'+(e.code||'')+' '+e.message;
+    }
   };
   logout.onclick=async()=>{
     try { if(unsubscribe)unsubscribe(); await firebase.auth().signOut(); }
