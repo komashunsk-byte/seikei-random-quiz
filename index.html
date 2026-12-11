@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#172554"><title>政経ランダムクイズ</title>
+<meta name="theme-color" content="#172554"><link rel="manifest" href="./manifest.webmanifest"><title>政経ランダムクイズ</title>
 <style>
 :root{color-scheme:light;--navy:#172554;--blue:#2563eb;--line:#dbe3ef;--muted:#64748b}
 *{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
@@ -102,4 +102,12 @@ $('reviewFilter').onchange=renderReview;
 $('resetResults').onclick=()=>{if(!Object.keys(results).length){$('markStatus').textContent='リセットする記録はありません。';return;}if(!confirm('保存した正解・不正解の記録をすべて削除します。よろしいですか？'))return;results={};saveResults();updateStats();if(index<deck.length)showMarkStatus(deck[index]);$('markStatus').textContent='保存した正解・不正解の記録をすべてリセットしました。';};
 $('scope').onchange=start;
 start();
-</script></body></html>
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body></html>
