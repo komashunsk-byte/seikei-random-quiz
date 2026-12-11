@@ -22,6 +22,17 @@ button{border:0;border-radius:12px;padding:15px 12px;font-size:15px;font-weight:
 button:disabled{opacity:.45;cursor:not-allowed}.settings{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;color:var(--muted);font-size:13px}
 select{padding:8px;border:1px solid var(--line);border-radius:9px;background:white;color:#0f172a}
 .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+.review{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.review-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700;font-size:14px;margin-bottom:10px}
+.review-head select{font-size:13px;max-width:145px}
+.review-list{display:grid;gap:8px}
+.review-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#f8fafc}
+.review-item summary{cursor:pointer;font-size:13px;font-weight:700;line-height:1.6}
+.review-item .review-q{margin-top:8px;font-size:14px;line-height:1.7;white-space:pre-wrap}
+.review-item .review-a{margin-top:8px;padding:10px;background:#eff6ff;border-radius:8px;font-size:14px;line-height:1.7;white-space:pre-wrap}
+.review-badge{font-size:11px;margin-left:6px}
+.review-empty{font-size:13px;color:var(--muted);padding:10px 0}
+
 @media(max-width:420px){main{padding:16px 12px 30px}.panel{padding:18px}.question{font-size:18px;min-height:150px}h1{font-size:20px}}
 </style></head><body><main>
 <div class="top"><h1>政経ランダムクイズ</h1><div class="count" id="total"></div></div>
@@ -41,6 +52,10 @@ select{padding:8px;border:1px solid var(--line);border-radius:9px;background:whi
 </div>
 <div class="mark-status" id="markStatus">解答を表示すると、正解・不正解を記録できます。</div>
 <div class="stats" id="stats"></div>
+<div class="review">
+  <div class="review-head"><span>保存した問題を見直す</span><select id="reviewFilter"><option value="all">すべての記録</option><option value="incorrect">不正解だけ</option><option value="correct">正解だけ</option></select></div>
+  <div class="review-list" id="reviewList"></div>
+</div>
 <div class="settings"><span id="remaining"></span><label>出題範囲　
 <select id="scope"><option value="all">全748問</option><option value="20">ランダム20問</option><option value="50">ランダム50問</option><option value="100">ランダム100問</option></select></label></div>
 </section><div class="foot">問題・解答はExcelの「問題（原文）」「答え（原文）」を使用しています。</div>
@@ -55,7 +70,24 @@ const $=id=>document.getElementById(id);
 function shuffle(a){const x=[...a];for(let i=x.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]];}return x;}
 function start(){const n=$('scope').value==='all'?ALL.length:Number($('scope').value);deck=shuffle(ALL).slice(0,n);index=0;seen=0;skipped=[];render();}
 function saveResults(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(results));}catch(e){$('markStatus').textContent='保存できませんでした。ブラウザの保存設定を確認してください。';}}
-function updateStats(){const vals=Object.values(results);const correct=vals.filter(v=>v==='correct').length;const incorrect=vals.filter(v=>v==='incorrect').length;$('stats').textContent=`記録済み：正解 ${correct}問 ／ 不正解 ${incorrect}問 ／ 合計 ${correct+incorrect}問`;}
+function renderReview(){
+  const filter=$('reviewFilter').value;
+  const list=$('reviewList');
+  list.replaceChildren();
+  const saved=ALL.filter(item=>results[item.no]==='correct'||results[item.no]==='incorrect')
+    .filter(item=>filter==='all'||results[item.no]===filter)
+    .sort((a,b)=>a.no-b.no);
+  if(!saved.length){const empty=document.createElement('div');empty.className='review-empty';empty.textContent=filter==='incorrect'?'不正解として保存した問題はありません。':filter==='correct'?'正解として保存した問題はありません。':'まだ記録がありません。問題を解いて正解・不正解を保存してください。';list.append(empty);return;}
+  saved.forEach(item=>{
+    const details=document.createElement('details');details.className='review-item';
+    const summary=document.createElement('summary');
+    summary.textContent='問題 '+item.no+'　'+(results[item.no]==='correct'?'✓ 正解':'× 不正解');
+    const question=document.createElement('div');question.className='review-q';question.textContent=item.question;
+    const answer=document.createElement('div');answer.className='review-a';answer.textContent='解答：'+item.answer;
+    details.append(summary,question,answer);list.append(details);
+  });
+}
+function updateStats(){const vals=Object.values(results);const correct=vals.filter(v=>v==='correct').length;const incorrect=vals.filter(v=>v==='incorrect').length;$('stats').textContent=`記録済み：正解 ${correct}問 ／ 不正解 ${incorrect}問 ／ 合計 ${correct+incorrect}問`;renderReview();}
 function mark(value){const item=deck[index];if(!item)return;results[item.no]=value;saveResults();showMarkStatus(item);}
 function showMarkStatus(item){const value=results[item.no];$('markStatus').textContent=value==='correct'?'この問題は「正解」として保存済みです。':value==='incorrect'?'この問題は「不正解」として保存済みです。':'まだ記録されていません。';$('markCorrect').disabled=!$('answer').classList.contains('show');$('markIncorrect').disabled=!$('answer').classList.contains('show');$('markCorrect').textContent=value==='correct'?'✓ 正解（保存済み）':'○ 正解として保存';$('markIncorrect').textContent=value==='incorrect'?'✓ 不正解（保存済み）':'× 不正解として保存';updateStats();}
 function render(){if(index>=deck.length){$('meta').textContent='出題完了';$('question').textContent=`お疲れさまでした！\\n${seen}問に取り組みました。`; $('answer').classList.remove('show');$('reveal').disabled=true;$('skip').disabled=true;$('markCorrect').disabled=true;$('markIncorrect').disabled=true;$('markStatus').textContent='今回の出題が終了しました。記録は保存されています。';$('next').textContent='もう一度シャッフル';$('remaining').textContent='';$('bar').style.width='100%';updateStats();return;}
@@ -65,6 +97,7 @@ $('markCorrect').onclick=()=>mark('correct');
 $('markIncorrect').onclick=()=>mark('incorrect');
 $('next').onclick=()=>{if(index>=deck.length){start();return;}seen++;index++;render();};
 $('skip').onclick=()=>{if(index<deck.length-1){const [item]=deck.splice(index,1);deck.push(item);skipped.push(item);render();}};
+$('reviewFilter').onchange=renderReview;
 $('scope').onchange=start;
 start();
 </script></body></html>
