@@ -37,6 +37,15 @@ select{padding:8px;border:1px solid var(--line);border-radius:9px;background:whi
 @media(max-width:420px){main{padding:16px 12px 30px}.panel{padding:18px}.question{font-size:18px;min-height:150px}h1{font-size:20px}}
 </style></head><body><main>
 <div class="top"><h1>政経ランダムクイズ</h1><div class="count" id="total"></div></div>
+<section class="panel" style="margin-bottom:14px;padding:16px">
+<div style="font-weight:700;margin-bottom:8px">アカウント・端末間同期</div>
+<div id="accountStatus" style="font-size:13px;color:#64748b;margin-bottom:10px">ログインしていません。ログインすると記録を同期できます。</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="primary" id="loginButton" type="button" style="padding:11px 14px">Googleでログイン・同期</button>
+<button class="secondary" id="logoutButton" type="button" style="padding:11px 14px;display:none">ログアウト</button>
+</div>
+<div style="font-size:12px;color:#64748b;margin-top:8px">同じGoogleアカウントでログインした端末どうしで、正解・不正解の記録を同期します。</div>
+</section>
 <section class="panel">
 <div class="progress"><div class="bar" id="bar"></div></div>
 <div class="meta" id="meta"></div>
@@ -89,7 +98,7 @@ function renderReview(){
   });
 }
 function updateStats(){const vals=Object.values(results);const correct=vals.filter(v=>v==='correct').length;const incorrect=vals.filter(v=>v==='incorrect').length;$('stats').textContent=`記録済み：正解 ${correct}問 ／ 不正解 ${incorrect}問 ／ 合計 ${correct+incorrect}問`;renderReview();}
-function mark(value){const item=deck[index];if(!item)return;results[item.no]=value;saveResults();showMarkStatus(item);}
+function mark(value){const item=deck[index];if(!item)return;results[item.no]=value;saveResults();if(window.seikeiSyncResults)window.seikeiSyncResults();showMarkStatus(item);}
 function showMarkStatus(item){const value=results[item.no];$('markStatus').textContent=value==='correct'?'この問題は「正解」として保存済みです。':value==='incorrect'?'この問題は「不正解」として保存済みです。':'まだ記録されていません。';$('markCorrect').disabled=!$('answer').classList.contains('show');$('markIncorrect').disabled=!$('answer').classList.contains('show');$('markCorrect').textContent=value==='correct'?'✓ 正解（保存済み）':'○ 正解として保存';$('markIncorrect').textContent=value==='incorrect'?'✓ 不正解（保存済み）':'× 不正解として保存';updateStats();}
 function render(){if(index>=deck.length){$('meta').textContent='出題完了';$('question').textContent=`お疲れさまでした！\\n${seen}問に取り組みました。`; $('answer').classList.remove('show');$('reveal').disabled=true;$('skip').disabled=true;$('markCorrect').disabled=true;$('markIncorrect').disabled=true;$('markStatus').textContent='今回の出題が終了しました。記録は保存されています。';$('next').textContent='もう一度シャッフル';$('remaining').textContent='';$('bar').style.width='100%';updateStats();return;}
 const item=deck[index];$('meta').textContent=`問題番号：${item.no}　｜　${index+1} / ${deck.length}`;$('question').textContent=item.question;$('answerText').textContent=item.answer;$('answer').classList.remove('show');$('reveal').disabled=false;$('skip').disabled=false;$('markCorrect').disabled=true;$('markIncorrect').disabled=true;$('next').textContent='次の問題へ';$('remaining').textContent=`残り ${deck.length-index} 問`;$('total').textContent=`全 ${ALL.length} 問収録`;$('bar').style.width=(index/deck.length*100)+'%';showMarkStatus(item);}
@@ -99,10 +108,113 @@ $('markIncorrect').onclick=()=>mark('incorrect');
 $('next').onclick=()=>{if(index>=deck.length){start();return;}seen++;index++;render();};
 $('skip').onclick=()=>{if(index<deck.length-1){const [item]=deck.splice(index,1);deck.push(item);skipped.push(item);render();}};
 $('reviewFilter').onchange=renderReview;
-$('resetResults').onclick=()=>{if(!Object.keys(results).length){$('markStatus').textContent='リセットする記録はありません。';return;}if(!confirm('保存した正解・不正解の記録をすべて削除します。よろしいですか？'))return;results={};saveResults();updateStats();if(index<deck.length)showMarkStatus(deck[index]);$('markStatus').textContent='保存した正解・不正解の記録をすべてリセットしました。';};
+$('resetResults').onclick=()=>{if(!Object.keys(results).length){$('markStatus').textContent='リセットする記録はありません。';return;}if(!confirm('保存した正解・不正解の記録をすべて削除します。よろしいですか？'))return;results={};saveResults();if(window.seikeiSyncReset)window.seikeiSyncReset();updateStats();if(index<deck.length)showMarkStatus(deck[index]);$('markStatus').textContent='保存した正解・不正解の記録をすべてリセットしました。';};
 $('scope').onchange=start;
 start();
 </script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(() => {
+  const firebaseConfig = {
+    apiKey: "AIzaSyCE0enDYxI9VYtc5ZDgsyxvfRWq7jzhhDY",
+    authDomain: "seikei-random-quiz.firebaseapp.com",
+    projectId: "seikei-random-quiz",
+    storageBucket: "seikei-random-quiz.firebasestorage.app",
+    messagingSenderId: "878999037488",
+    appId: "1:878999037488:web:69f88a60d3d3d1e788eff5",
+    measurementId: "G-K7EP57F2NB"
+  };
+  const TIMES_KEY='seikeiQuizResultTimesV1';
+  const RESET_KEY='seikeiQuizResetAtV1';
+  let times={}, resetAt=Number(localStorage.getItem(RESET_KEY)||0);
+  try { times=JSON.parse(localStorage.getItem(TIMES_KEY)||'{}')||{}; } catch(e) { times={}; }
+  Object.keys(results).forEach(k=>{ if(!times[k]) times[k]=Date.now(); });
+  const status=document.getElementById('accountStatus');
+  const login=document.getElementById('loginButton');
+  const logout=document.getElementById('logoutButton');
+  let db=null, currentUser=null, applyingRemote=false, unsubscribe=null, pushTimer=null;
+  try { if(!firebase.apps.length) firebase.initializeApp(firebaseConfig); db=firebase.firestore(); }
+  catch(e) { status.textContent='Firebaseの初期化に失敗しました。設定を確認してください。'; login.disabled=true; return; }
+  function persistMeta(){
+    localStorage.setItem(TIMES_KEY,JSON.stringify(times));
+    localStorage.setItem(RESET_KEY,String(resetAt));
+  }
+  function ref(){ return db.collection('users').doc(currentUser.uid); }
+  async function push(){
+    if(!currentUser || applyingRemote) return;
+    persistMeta();
+    try {
+      await ref().set({results:results, times:times, resetAt:resetAt, updatedAt:Date.now()},{merge:true});
+      status.textContent='ログイン中：'+(currentUser.displayName||currentUser.email)+' ／ 同期済み';
+    } catch(e) { status.textContent='同期できませんでした。通信状態やFirestoreルールを確認してください。'; }
+  }
+  function schedulePush(){ if(!currentUser||applyingRemote)return; clearTimeout(pushTimer); pushTimer=setTimeout(push,500); }
+  window.seikeiSyncResults= function(){
+    if(!currentUser || applyingRemote) return;
+    Object.keys(results).forEach(k=>{if(!times[k])times[k]=Date.now();});
+    persistMeta(); schedulePush();
+  };
+  window.seikeiSyncReset= function(){
+    resetAt=Date.now(); times={}; persistMeta(); schedulePush();
+  };
+  login.onclick=async()=>{
+    try { await firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider()); }
+    catch(e) { status.textContent='ログインを開始できませんでした：'+e.message; }
+  };
+  logout.onclick=async()=>{
+    try { if(unsubscribe)unsubscribe(); await firebase.auth().signOut(); }
+    catch(e) { status.textContent='ログアウトできませんでした。'; }
+  };
+  firebase.auth().getRedirectResult().catch(e=>{status.textContent='ログインに失敗しました：'+e.message;});
+  firebase.auth().onAuthStateChanged(async user=>{
+    currentUser=user;
+    if(unsubscribe){unsubscribe();unsubscribe=null;}
+    login.style.display=user?'none':'inline-block';
+    logout.style.display=user?'inline-block':'none';
+    if(!user){status.textContent='ログインしていません。記録はこの端末に保存されています。';return;}
+    status.textContent='記録を読み込んでいます…';
+    try {
+      const snap=await ref().get();
+      if(snap.exists){
+        const cloud=snap.data()||{}, cloudReset=Number(cloud.resetAt||0);
+        applyingRemote=true;
+        if(cloudReset>resetAt){ results={}; times={}; resetAt=cloudReset; }
+        else if(resetAt>cloudReset){ results={}; times={}; }
+        const cr=cloud.results||{}, ct=cloud.times||{};
+        Object.keys(cr).forEach(k=>{
+          const localTime=Number(times[k]||0), cloudTime=Number(ct[k]||0);
+          if(!(resetAt>cloudReset) && (!results[k] || cloudTime>=localTime)){
+            results[k]=cr[k]; if(cloudTime)times[k]=cloudTime;
+          }
+        });
+        applyingRemote=false;
+        saveResults(); updateStats(); persistMeta();
+      }
+      await push();
+      unsubscribe=ref().onSnapshot(doc=>{
+        if(!doc.exists)return;
+        const cloud=doc.data()||{}, cloudReset=Number(cloud.resetAt||0);
+        let changed=false; applyingRemote=true;
+        if(cloudReset>resetAt){results={};times={};resetAt=cloudReset;changed=true;}
+        if(resetAt<=cloudReset){
+          Object.keys(cloud.results||{}).forEach(k=>{
+            const t=Number((cloud.times||{})[k]||0);
+            if(!results[k] || t>Number(times[k]||0)){
+              results[k]=cloud.results[k]; if(t)times[k]=t; changed=true;
+            }
+          });
+        }
+        applyingRemote=false;
+        if(changed){saveResults();updateStats();persistMeta();}
+      },()=>{status.textContent='同期の受信に失敗しました。';});
+    } catch(e) { applyingRemote=false; status.textContent='同期エラー：'+e.message; }
+  });
+})();
+</script>
+
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
