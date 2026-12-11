@@ -1,0 +1,10 @@
+{
+  "name": "政経ランダムクイズ",
+  "short_name": "政経クイズ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#172554"
+}
