@@ -50,7 +50,7 @@ $('excel').addEventListener('change',async e=>{
   const data=await f.arrayBuffer(),wb=XLSX.read(data,{type:'array'});
   const sheet=wb.Sheets['全748問_検証']||wb.Sheets[wb.SheetNames[0]];
   const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
-  all=rows.map(r=>({q:String(r[3]??'').trim(),a:String(r[5]??'').trim()})).filter(x=>x.q&&x.a);
+  all=rows.map(r=>({q:String(r[3]??'').trim(),a:String(r[5]??'').trim()})).filter(x=>x.q&&x.a&&x.q!=='問題（原文）'&&x.a!=='答え（原文）');
   if(!all.length)throw new Error('D列とF列から問題・答えを読み取れませんでした。');
   $('fileStatus').textContent=f.name+'：'+all.length+'問を読み込みました。';
   $('options').classList.remove('hidden');
